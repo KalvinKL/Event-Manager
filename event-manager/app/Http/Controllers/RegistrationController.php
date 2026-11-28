@@ -70,14 +70,18 @@ class RegistrationController extends Controller
         return view('registrations.show', compact('registration', 'qrCodePng'));
     }
 
-    public function myRegistrations()
+    public function myRegistrations(RegistrationQrCodeGenerator $qrCodeGenerator)
     {
         $registrations = Auth::user()->registrations()
             ->with('event')
             ->latest()
             ->paginate(10);
+        $qrCodeImages = $registrations->getCollection()
+            ->mapWithKeys(fn (Registration $registration): array => [
+                $registration->getKey() => base64_encode($qrCodeGenerator->png($registration->barcode)),
+            ]);
 
-        return view('registrations.index', compact('registrations'));
+        return view('registrations.index', compact('registrations', 'qrCodeImages'));
     }
 
     public function cancel(Registration $registration)

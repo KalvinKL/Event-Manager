@@ -21,21 +21,19 @@ class RegistrationConfirmation extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $event = $this->registration->event;
-        $registrationUrl = route('registrations.show', $this->registration);
+        $qrCodePng = app(RegistrationQrCodeGenerator::class)->png($this->registration->barcode);
 
         return (new MailMessage)
             ->subject("Registration Confirmed: {$event->title}")
-            ->greeting("Hello {$notifiable->name}!")
-            ->line("You have successfully registered for **{$event->title}**.")
-            ->line('**Event Details:**')
-            ->line("Date: {$event->start_date->format('l, F d, Y')} at {$event->start_date->format('g:i A')}")
-            ->line('Location: '.($event->location ?? 'TBA'))
-            ->line("**Your ticket code:** `{$this->registration->barcode}`")
-            ->line('Your QR ticket is attached. Please save it and present it at the event for check-in.')
-            ->action('View Registration', $registrationUrl)
-            ->line('We look forward to seeing you at the event!')
+            ->markdown('emails.registration-confirmation', [
+                'userName' => $notifiable->name,
+                'appName' => config('app.name'),
+                'event' => $event,
+                'registration' => $this->registration,
+                'qrCodePng' => $qrCodePng,
+            ])
             ->attachData(
-                app(RegistrationQrCodeGenerator::class)->png($this->registration->barcode),
+                $qrCodePng,
                 "ticket-{$this->registration->barcode}.png",
                 ['mime' => 'image/png']
             );

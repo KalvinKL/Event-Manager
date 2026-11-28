@@ -46,7 +46,15 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <code class="barcode-display">{{ $registration->barcode }}</code>
+                                    <div class="d-flex flex-column align-items-center gap-1">
+                                        <img src="data:image/png;base64,{{ $qrCodeImages[$registration->getKey()] }}"
+                                             alt="QR code for {{ $registration->event->title }}"
+                                             width="128"
+                                             height="128"
+                                             class="img-fluid"
+                                             loading="lazy">
+                                        <code class="barcode-display">{{ $registration->barcode }}</code>
+                                    </div>
                                 </td>
                                 <td>
                                     <div class="btn-group btn-group-sm">

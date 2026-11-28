@@ -9,8 +9,11 @@ use App\Models\User;
 use App\Notifications\RegistrationConfirmation;
 use Database\Seeders\FestivalSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Markdown;
+use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 class EventRolesAndTicketsTest extends TestCase
@@ -265,12 +268,41 @@ class EventRolesAndTicketsTest extends TestCase
             function (RegistrationConfirmation $notification) use ($attendee): bool {
                 $mail = $notification->toMail($attendee);
                 $attachment = $mail->rawAttachments[0] ?? null;
+                $email = new Email;
+                $renderedMail = app(Markdown::class)->render(
+                    $mail->markdown,
+                    array_merge($mail->data(), ['message' => new Message($email)])
+                )->toHtml();
 
                 return $attachment !== null
                     && $attachment['options']['mime'] === 'image/png'
-                    && str_starts_with($attachment['data'], "\x89PNG\r\n\x1a\n");
+                    && str_starts_with($attachment['data'], "\x89PNG\r\n\x1a\n")
+                    && str_contains($renderedMail, 'src="cid:')
+                    && count($email->getAttachments()) === 1
+                    && str_contains($renderedMail, $notification->registration->barcode);
             }
         );
+    }
+
+    public function test_my_registrations_shows_qr_image_with_barcode_code_below_it(): void
+    {
+        $attendee = User::factory()->create(['role' => 'attendee']);
+        $event = $this->createEvent(User::factory()->create(['role' => 'organizer']));
+        $registration = Registration::create([
+            'event_id' => $event->id,
+            'user_id' => $attendee->id,
+            'barcode' => 'EVT-MYREG123456',
+            'status' => 'registered',
+        ]);
+
+        $this->actingAs($attendee)
+            ->get(route('registrations.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'src="data:image/png;base64,',
+                'alt="QR code for '.$event->title.'"',
+                '<code class="barcode-display">'.$registration->barcode.'</code>',
+            ], false);
     }
 
     public function test_registration_confirmation_does_not_require_a_queue_worker(): void
