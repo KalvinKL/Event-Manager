@@ -33,7 +33,16 @@ Route::get('/categories', function () {
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');
-Route::post('/register', [AuthController::class, 'register']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+Route::get('/registration/pending', function () {
+    $email = session('registration_pending_email');
+    abort_unless($email, 404);
+
+    return view('auth.registration-pending', compact('email'));
+})->name('registration.pending');
+Route::get('/email/verify-registration/{pendingRegistration}/{token}', [AuthController::class, 'verifyRegistration'])
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('registration.verify');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/email/verify', function () {

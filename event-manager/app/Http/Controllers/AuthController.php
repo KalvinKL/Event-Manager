@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PendingRegistration;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
+use App\Notifications\VerifyPendingRegistration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -51,23 +56,86 @@ class AuthController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'attendee',
-        ]);
+        PendingRegistration::query()
+            ->where('expires_at', '<=', now())
+            ->delete();
 
-        event(new Registered($user));
-        RateLimiter::hit('verification-resend:'.$user->getKey(), self::VERIFICATION_RESEND_DELAY_SECONDS);
-        $request->session()->put(
-            'verification_resend_available_at',
-            now()->addSeconds(self::VERIFICATION_RESEND_DELAY_SECONDS)->timestamp
+        $token = Str::random(64);
+        $expiresInMinutes = (int) config('auth.verification.expire', 60);
+        $expiresAt = now()->addMinutes($expiresInMinutes);
+        $pendingRegistration = PendingRegistration::updateOrCreate(
+            ['email' => $validated['email']],
+            [
+                'name' => $validated['name'],
+                'password' => Hash::make($validated['password']),
+                'token_hash' => hash('sha256', $token),
+                'expires_at' => $expiresAt,
+            ]
         );
-        Auth::login($user);
+        $verificationUrl = URL::temporarySignedRoute(
+            'registration.verify',
+            $expiresAt,
+            [
+                'pendingRegistration' => $pendingRegistration->getKey(),
+                'token' => $token,
+            ]
+        );
 
-        return redirect()->route('verification.notice')
-            ->with('success', 'A verification link has been sent to your email address.');
+        Notification::route('mail', $pendingRegistration->email)->notify(
+            new VerifyPendingRegistration(
+                $pendingRegistration->name,
+                $verificationUrl,
+                $expiresInMinutes,
+            )
+        );
+
+        return redirect()->route('registration.pending')
+            ->with('registration_pending_email', $pendingRegistration->email);
+    }
+
+    public function verifyRegistration(Request $request, PendingRegistration $pendingRegistration, string $token)
+    {
+        $user = DB::transaction(function () use ($pendingRegistration, $token): ?User {
+            $pending = PendingRegistration::query()
+                ->lockForUpdate()
+                ->find($pendingRegistration->getKey());
+
+            if (
+                ! $pending
+                || $pending->expires_at->isPast()
+                || ! hash_equals($pending->token_hash, hash('sha256', $token))
+            ) {
+                return null;
+            }
+
+            if (User::query()->where('email', $pending->email)->exists()) {
+                $pending->delete();
+
+                return null;
+            }
+
+            $user = User::create([
+                'name' => $pending->name,
+                'email' => $pending->email,
+                'password' => $pending->password,
+                'role' => 'attendee',
+            ]);
+            $user->markEmailAsVerified();
+            $pending->delete();
+
+            return $user;
+        });
+
+        if (! $user) {
+            return redirect()->route('register')
+                ->withErrors(['email' => 'This verification link is invalid or expired. Please register again.']);
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('dashboard'))
+            ->with('success', 'Your account has been created and your email verified.');
     }
 
     public function resendVerificationEmail(Request $request)
