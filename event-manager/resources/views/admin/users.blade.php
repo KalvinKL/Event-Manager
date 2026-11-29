@@ -20,7 +20,7 @@
                 </div>
                 <div class="card-body">
                     <p class="text-sm text-secondary-500 mb-4">
-                        Manage attendee and organizer roles. Admin accounts are protected.
+                        Manage attendee and organizer accounts. Admin accounts are protected; accounts with event registrations cannot be deleted.
                         <span class="ml-2">{{ $attendeeCount }} {{ Str::plural('attendee', $attendeeCount) }}, {{ $organizerCount }} {{ Str::plural('organizer', $organizerCount) }}</span>
                     </p>
 
@@ -85,44 +85,78 @@
                                             {{ ucfirst($organizer->role) }}
                                         </span>
                                     </div>
-                                    @if($organizer->isOrganizer())
-                                        @if($organizer->organized_events_count > 0)
-                                            <div class="sm:text-right">
-                                                <button type="button"
-                                                        class="btn btn-outline btn-sm w-full sm:w-auto"
-                                                        aria-describedby="organizer-role-{{ $organizer->id }}-note"
-                                                        disabled>
-                                                    Reassign events first
-                                                </button>
-                                                <p id="organizer-role-{{ $organizer->id }}-note" class="mt-1 text-xs text-secondary-500">
-                                                    {{ $organizer->organized_events_count }} {{ Str::plural('event', $organizer->organized_events_count) }} assigned. Reassign them before changing this role.
-                                                </p>
-                                            </div>
+                                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                        @if($organizer->isOrganizer())
+                                            @if($organizer->organized_events_count > 0)
+                                                <div class="sm:text-right">
+                                                    <button type="button"
+                                                            class="btn btn-outline btn-sm w-full sm:w-auto"
+                                                            aria-describedby="organizer-role-{{ $organizer->id }}-note"
+                                                            disabled>
+                                                        Reassign events first
+                                                    </button>
+                                                    <p id="organizer-role-{{ $organizer->id }}-note" class="mt-1 text-xs text-secondary-500">
+                                                        {{ $organizer->organized_events_count }} {{ Str::plural('event', $organizer->organized_events_count) }} assigned. Reassign them before changing this role or deleting the account.
+                                                    </p>
+                                                </div>
+                                            @else
+                                                <form action="{{ route('admin.users.remove-organizer', $organizer) }}" method="POST">
+                                                    @csrf
+                                                    <button type="submit"
+                                                            class="btn btn-outline btn-sm w-full text-warning-700 border-warning-300 hover:bg-warning-50 sm:w-auto"
+                                                            aria-label="Change {{ $organizer->name }} to attendee"
+                                                            onclick="return confirm('Move {{ $organizer->name }} back to attendee?')">
+                                                        Make attendee
+                                                    </button>
+                                                </form>
+                                            @endif
                                         @else
-                                            <form action="{{ route('admin.users.remove-organizer', $organizer) }}" method="POST">
+                                            <form action="{{ route('admin.users.make-organizer', $organizer) }}" method="POST">
                                                 @csrf
                                                 <button type="submit"
-                                                        class="btn btn-outline btn-sm w-full text-warning-700 border-warning-300 hover:bg-warning-50 sm:w-auto"
-                                                        aria-label="Change {{ $organizer->name }} to attendee"
-                                                        onclick="return confirm('Move {{ $organizer->name }} back to attendee?')">
-                                                    Make attendee
+                                                        class="btn btn-success btn-sm w-full sm:w-auto"
+                                                        aria-label="Make {{ $organizer->name }} an organizer"
+                                                        onclick="return confirm('Make {{ $organizer->name }} an organizer?')">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                                    </svg>
+                                                    Make Organizer
                                                 </button>
                                             </form>
                                         @endif
-                                    @else
-                                        <form action="{{ route('admin.users.make-organizer', $organizer) }}" method="POST">
-                                            @csrf
-                                            <button type="submit"
-                                                    class="btn btn-success btn-sm w-full sm:w-auto"
-                                                    aria-label="Make {{ $organizer->name }} an organizer"
-                                                    onclick="return confirm('Make {{ $organizer->name }} an organizer?')">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                                                </svg>
-                                                Make Organizer
+
+                                        @if($organizer->isOrganizer() && $organizer->organized_events_count > 0)
+                                            <button type="button"
+                                                    class="btn btn-outline btn-sm w-full sm:w-auto"
+                                                    aria-describedby="organizer-role-{{ $organizer->id }}-note"
+                                                    disabled>
+                                                Cannot delete
                                             </button>
-                                        </form>
-                                    @endif
+                                        @elseif($organizer->registrations_count > 0)
+                                            <div class="sm:text-right">
+                                                <button type="button"
+                                                        class="btn btn-outline btn-sm w-full sm:w-auto"
+                                                        aria-describedby="user-registrations-{{ $organizer->id }}-note"
+                                                        disabled>
+                                                    Has registrations
+                                                </button>
+                                                <p id="user-registrations-{{ $organizer->id }}-note" class="mt-1 text-xs text-secondary-500">
+                                                    {{ $organizer->registrations_count }} {{ Str::plural('registration', $organizer->registrations_count) }} must be resolved first.
+                                                </p>
+                                            </div>
+                                        @else
+                                            <form action="{{ route('admin.users.destroy', $organizer) }}" method="POST">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        class="btn btn-outline btn-sm w-full text-danger-700 border-danger-300 hover:bg-danger-50 sm:w-auto"
+                                                        aria-label="Delete {{ $organizer->name }}"
+                                                        onclick="return confirm('Delete this account? Any scanner links owned by this user will also be revoked.')">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </div>
                             @endforeach
                         </div>

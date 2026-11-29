@@ -4,7 +4,7 @@
     $isAdmin = auth()->user()->isAdmin();
     $formAction = $isEdit
         ? ($isOrganizer ? route('organizer.events.update', $event) : route('events.update', $event))
-        : route('events.store');
+        : ($isOrganizer ? route('organizer.events.store') : route('events.store'));
     $cancelUrl = $isOrganizer
         ? route('organizer.dashboard')
         : ($isEdit ? route('events.show', $event) : route('events.index'));

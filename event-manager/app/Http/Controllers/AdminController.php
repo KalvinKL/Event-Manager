@@ -43,7 +43,7 @@ class AdminController extends Controller
                 });
             });
         $users = $usersQuery
-            ->withCount('organizedEvents')
+            ->withCount(['organizedEvents', 'registrations'])
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
@@ -55,6 +55,25 @@ class AdminController extends Controller
             ->count();
 
         return view('admin.users', compact('users', 'userSearch', 'userRole', 'attendeeCount', 'organizerCount'));
+    }
+
+    public function destroyUser(User $user)
+    {
+        if ($user->isAdmin()) {
+            return back()->with('error', 'Admin accounts cannot be deleted.');
+        }
+
+        if ($user->isOrganizer() && $user->organizedEvents()->exists()) {
+            return back()->with('error', 'Reassign this organizer\'s events before deleting their account.');
+        }
+
+        if ($user->registrations()->exists()) {
+            return back()->with('error', 'This user cannot be deleted while they have event registrations.');
+        }
+
+        $user->delete();
+
+        return back()->with('success', "{$user->name}'s account has been deleted.");
     }
 
     public function generateScannerLink(Request $request, Event $event)

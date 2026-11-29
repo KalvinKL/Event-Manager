@@ -103,6 +103,145 @@ class EventRolesAndTicketsTest extends TestCase
         ]);
     }
 
+    public function test_admins_and_organizers_can_navigate_between_their_dashboard_and_landing_page(): void
+    {
+        foreach (['admin', 'organizer'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+            $dashboardUrl = route($role.'.dashboard');
+
+            $this->actingAs($user)
+                ->get($dashboardUrl)
+                ->assertOk()
+                ->assertSee('Landing Page')
+                ->assertSee('href="'.route('home').'"', false);
+
+            $this->get(route('home'))
+                ->assertOk()
+                ->assertSee('Dashboard')
+                ->assertSee('href="'.$dashboardUrl.'"', false);
+
+            $this->assertAuthenticatedAs($user);
+        }
+    }
+
+    public function test_organizers_can_create_events_assigned_to_themselves(): void
+    {
+        $organizer = User::factory()->create(['role' => 'organizer']);
+        $otherOrganizer = User::factory()->create(['role' => 'organizer']);
+
+        $this->actingAs($organizer)
+            ->get(route('organizer.events.create'))
+            ->assertOk()
+            ->assertSee('action="'.route('organizer.events.store').'"', false)
+            ->assertDontSee('name="organizer_id"', false);
+
+        $this->post(route('organizer.events.store'), array_merge(
+            $this->eventData(['title' => 'Organizer-created event']),
+            ['organizer_id' => $otherOrganizer->id]
+        ))->assertRedirect(route('organizer.dashboard'));
+
+        $this->assertDatabaseHas('events', [
+            'title' => 'Organizer-created event',
+            'organizer_id' => $organizer->id,
+        ]);
+    }
+
+    public function test_organizers_can_delete_owned_events_without_registrations(): void
+    {
+        $organizer = User::factory()->create(['role' => 'organizer']);
+        $event = $this->createEvent($organizer);
+
+        $this->actingAs($organizer)
+            ->delete(route('organizer.events.destroy', $event))
+            ->assertRedirect(route('organizer.dashboard'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('events', ['id' => $event->id]);
+    }
+
+    public function test_organizers_cannot_delete_events_with_registrations_or_other_organizers_events(): void
+    {
+        $organizer = User::factory()->create(['role' => 'organizer']);
+        $otherOrganizer = User::factory()->create(['role' => 'organizer']);
+        $attendee = User::factory()->create(['role' => 'attendee']);
+        $ownedEvent = $this->createEvent($organizer);
+        $otherEvent = $this->createEvent($otherOrganizer, 'Other organizer event');
+        Registration::create([
+            'event_id' => $ownedEvent->id,
+            'user_id' => $attendee->id,
+            'barcode' => 'EVT-DELETEPROTECT',
+            'status' => 'registered',
+        ]);
+
+        $this->actingAs($organizer)
+            ->from(route('organizer.dashboard'))
+            ->delete(route('organizer.events.destroy', $ownedEvent))
+            ->assertRedirect(route('organizer.dashboard'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('events', ['id' => $ownedEvent->id]);
+        $this->assertDatabaseHas('registrations', ['event_id' => $ownedEvent->id]);
+
+        $this->actingAs($organizer)
+            ->delete(route('organizer.events.destroy', $otherEvent))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('events', ['id' => $otherEvent->id]);
+    }
+
+    public function test_admin_can_delete_attendee_and_unassigned_organizer_accounts(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        foreach (['attendee', 'organizer'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($admin)
+                ->delete(route('admin.users.destroy', $user))
+                ->assertSessionHas('success');
+
+            $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        }
+    }
+
+    public function test_admin_cannot_delete_admins_organizers_with_events_or_users_with_registrations(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $protectedAdmin = User::factory()->create(['role' => 'admin']);
+        $organizer = User::factory()->create(['role' => 'organizer']);
+        $attendee = User::factory()->create(['role' => 'attendee']);
+        $event = $this->createEvent($organizer);
+        Registration::create([
+            'event_id' => $event->id,
+            'user_id' => $attendee->id,
+            'barcode' => 'EVT-USERPROTECT',
+            'status' => 'registered',
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.users.index'))
+            ->delete(route('admin.users.destroy', $protectedAdmin))
+            ->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('error');
+
+        $this->delete(route('admin.users.destroy', $organizer))
+            ->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('error');
+
+        $this->delete(route('admin.users.destroy', $attendee))
+            ->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('users', ['id' => $protectedAdmin->id]);
+        $this->assertDatabaseHas('users', ['id' => $organizer->id]);
+        $this->assertDatabaseHas('users', ['id' => $attendee->id]);
+
+        $this->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Cannot delete')
+            ->assertSee('Has registrations');
+    }
+
     public function test_organizer_dashboard_shows_attendance_analytics_and_scanner_action_for_owned_events(): void
     {
         $organizer = User::factory()->create(['role' => 'organizer']);
@@ -244,6 +383,35 @@ class EventRolesAndTicketsTest extends TestCase
         $this->get(route('admin.event.scanners', $event))
             ->assertOk()
             ->assertSee($scannerLink->getScannerUrl(), false);
+    }
+
+    public function test_admin_can_revoke_a_scanner_url(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $organizer = User::factory()->create(['role' => 'organizer']);
+        $event = $this->createEvent($organizer);
+        $scannerLink = ScannerLink::create([
+            'event_id' => $event->id,
+            'organizer_id' => $organizer->id,
+            'hash' => 'revoke-scanner-link-test',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.event.scanners', $event))
+            ->assertOk()
+            ->assertSee('aria-label="Revoke scanner link '.$scannerLink->id.'"', false)
+            ->assertSee('>Revoke', false);
+
+        $this->delete(route('admin.scanners.revoke', $scannerLink))
+            ->assertRedirect();
+
+        $this->assertFalse($scannerLink->fresh()->isValid());
+        $this->assertFalse($scannerLink->fresh()->is_active);
+
+        $this->actingAs($organizer)
+            ->delete(route('admin.scanners.revoke', $scannerLink))
+            ->assertForbidden();
     }
 
     public function test_registration_confirmation_includes_a_scannable_qr_image(): void
@@ -407,7 +575,7 @@ class EventRolesAndTicketsTest extends TestCase
             ->get(route('admin.users.index'))
             ->assertOk()
             ->assertSee('Reassign events first')
-            ->assertSee('1 event assigned. Reassign them before changing this role.');
+            ->assertSee('1 event assigned. Reassign them before changing this role or deleting the account.');
     }
 
     public function test_admin_dashboard_and_user_management_are_separate_pages(): void
@@ -455,7 +623,7 @@ class EventRolesAndTicketsTest extends TestCase
             ->assertSee($attendee->name)
             ->assertDontSee($organizer->name)
             ->assertDontSee($protectedAdmin->name)
-            ->assertSee('Admin accounts are protected.');
+            ->assertSee('Admin accounts are protected; accounts with event registrations cannot be deleted.');
     }
 
     public function test_admin_only_sees_and_counts_attendees_after_email_verification(): void

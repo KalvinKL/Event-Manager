@@ -93,6 +93,7 @@ Route::middleware(['auth', 'organizer'])->prefix('scanner')->name('scanner.')->g
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/users', [AdminController::class, 'users'])->name('users.index');
+    Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
     Route::get('/events/{event}/scanners', [AdminController::class, 'eventScanners'])->name('event.scanners');
     Route::post('/events/{event}/scanners', [AdminController::class, 'generateScannerLink'])->name('scanners.generate');
     Route::delete('/scanners/{scannerLink}', [AdminController::class, 'revokeScannerLink'])->name('scanners.revoke');
@@ -110,6 +111,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
 Route::middleware(['auth', 'organizer'])->prefix('organizer')->name('organizer.')->group(function () {
     Route::get('/', [OrganizerController::class, 'dashboard'])->name('dashboard');
+    Route::get('/events/create', [EventController::class, 'createForOrganizer'])->name('events.create');
+    Route::post('/events', [EventController::class, 'storeForOrganizer'])->name('events.store');
     Route::get('/events/{event}/edit', [EventController::class, 'editForOrganizer'])->name('events.edit');
     Route::put('/events/{event}', [EventController::class, 'updateForOrganizer'])->name('events.update');
+    Route::delete('/events/{event}', [EventController::class, 'destroyForOrganizer'])->name('events.destroy');
 });

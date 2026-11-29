@@ -78,6 +78,7 @@ class OrganizerController extends Controller
             }])
             ->withCount([
                 'registrations as registrations_count' => fn ($query) => $query->where('status', '!=', 'cancelled'),
+                'registrations as total_registrations_count',
                 'registrations as checked_in_count' => fn ($query) => $query->where('status', 'checked_in'),
             ])
             ->latest()

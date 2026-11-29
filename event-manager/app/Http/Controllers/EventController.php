@@ -85,6 +85,11 @@ class EventController extends Controller
         return view('events.create', compact('organizers'));
     }
 
+    public function createForOrganizer()
+    {
+        return view('events.create');
+    }
+
     public function store(Request $request)
     {
         $validated = $this->validateEvent($request, true);
@@ -96,6 +101,20 @@ class EventController extends Controller
         Event::create($validated);
 
         return redirect()->route('events.index')->with('success', 'Festival created successfully.');
+    }
+
+    public function storeForOrganizer(Request $request)
+    {
+        $validated = $this->validateEvent($request, false);
+
+        if ($request->hasFile('image')) {
+            $validated['image'] = $request->file('image')->store('events', 'public');
+        }
+
+        $validated['organizer_id'] = auth()->id();
+        Event::create($validated);
+
+        return redirect()->route('organizer.dashboard')->with('success', 'Festival created successfully.');
     }
 
     public function show(Event $event)
@@ -144,13 +163,22 @@ class EventController extends Controller
 
     public function destroy(Event $event)
     {
-        $image = $event->getAttribute('image');
-        if ($image) {
-            Storage::disk('public')->delete($image);
-        }
-        $event->delete();
+        $this->deleteEvent($event);
 
         return redirect()->route('events.index')->with('success', 'Festival deleted successfully.');
+    }
+
+    public function destroyForOrganizer(Event $event)
+    {
+        abort_unless($event->getAttribute('organizer_id') === auth()->id(), 403);
+
+        if ($event->registrations()->exists()) {
+            return back()->with('error', 'This event cannot be deleted while it has registrations.');
+        }
+
+        $this->deleteEvent($event);
+
+        return redirect()->route('organizer.dashboard')->with('success', 'Festival deleted successfully.');
     }
 
     private function validateEvent(Request $request, bool $includeOrganizer): array
@@ -199,5 +227,15 @@ class EventController extends Controller
         }
 
         $event->update($validated);
+    }
+
+    private function deleteEvent(Event $event): void
+    {
+        $image = $event->getAttribute('image');
+        if ($image) {
+            Storage::disk('public')->delete($image);
+        }
+
+        $event->delete();
     }
 }

@@ -5,6 +5,15 @@
     <p class="page-subtitle">Manage the events assigned to your organization.</p>
 @endsection
 
+@section('header-actions')
+    <a href="{{ route('organizer.events.create') }}" class="btn btn-primary">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        Create Event
+    </a>
+@endsection
+
 @section('content')
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 mb-6">
         <div class="card p-5">
@@ -144,8 +153,8 @@
         <div class="card-body p-0">
             @if($events->isEmpty())
                 <div class="empty-state p-8">
-                    <h3 class="empty-state-title">No events assigned yet</h3>
-                    <p class="empty-state-description">Ask an admin to assign an event to your organization.</p>
+                    <h3 class="empty-state-title">No events yet</h3>
+                    <p class="empty-state-description">Create an event to start welcoming attendees.</p>
                 </div>
             @else
                 <p class="px-5 pt-4 text-sm text-secondary-500">
@@ -182,6 +191,25 @@
                                                 <a href="{{ route('scanner.scan', ['hash' => $event->scannerLinks->first()->hash]) }}" class="btn btn-primary btn-sm">Scan tickets</a>
                                             @else
                                                 <span class="self-center text-xs text-secondary-500">Scanner link needed</span>
+                                            @endif
+                                            @if($event->total_registrations_count > 0)
+                                                <button type="button"
+                                                        class="btn btn-outline btn-sm text-secondary-500"
+                                                        title="Existing registrations prevent deletion."
+                                                        disabled>
+                                                    Has registrations
+                                                </button>
+                                            @else
+                                                <form action="{{ route('organizer.events.destroy', $event) }}" method="POST">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                            class="btn btn-outline btn-sm text-danger-700 border-danger-300 hover:bg-danger-50"
+                                                            aria-label="Delete {{ $event->title }}"
+                                                            onclick="return confirm('Delete this event? Its scanner links will also be revoked.')">
+                                                        Delete
+                                                    </button>
+                                                </form>
                                             @endif
                                         </div>
                                     </td>

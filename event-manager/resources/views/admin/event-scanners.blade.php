@@ -118,7 +118,7 @@
                             <th>Status</th>
                             <th>Expires</th>
                             <th>Created</th>
-                            <th></th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -162,8 +162,12 @@
                                         @if($link->is_active)
                                             <form action="{{ route('admin.scanners.revoke', $link) }}" method="POST" class="d-inline">
                                                 @csrf @method('DELETE')
-                                                <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Revoke this scanner link?')">
-                                                    <i class="bi bi-x-circle"></i>
+                                                <button type="submit"
+                                                        class="btn btn-outline-danger"
+                                                        aria-label="Revoke scanner link {{ $link->id }}"
+                                                        title="Revoke scanner link"
+                                                        onclick="return confirm('Revoke this scanner link?')">
+                                                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Revoke
                                                 </button>
                                             </form>
                                         @endif

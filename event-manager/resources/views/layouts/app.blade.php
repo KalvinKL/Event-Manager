@@ -27,13 +27,23 @@
                 <!-- Navigation -->
                 <nav class="flex-1 px-4 py-6 space-y-1 overflow-y-auto" aria-label="Navigation">
                     <!-- Public Links -->
-                    <a href="{{ route('events.index') }}"
-                       class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/70 hover:text-white hover:bg-secondary-800 transition-colors {{ request()->routeIs('events.index') ? 'bg-primary-600/20 text-white' : '' }}"
-                       aria-current="{{ request()->routeIs('events.index') ? 'page' : 'false' }}">
+                    @php
+                        $isDashboardRole = Auth::check() && !Auth::user()->isAttendee();
+                        $publicLinkUrl = $isDashboardRole ? route('home') : route('events.index');
+                        $publicLinkLabel = $isDashboardRole ? 'Landing Page' : 'All Events';
+                        $publicLinkActive = request()->routeIs($isDashboardRole ? 'home' : 'events.index');
+                    @endphp
+                    <a href="{{ $publicLinkUrl }}"
+                       class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/70 hover:text-white hover:bg-secondary-800 transition-colors {{ $publicLinkActive ? 'bg-primary-600/20 text-white' : '' }}"
+                       aria-current="{{ $publicLinkActive ? 'page' : 'false' }}">
                         <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            @if($isDashboardRole)
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955a1.125 1.125 0 011.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75" />
+                            @else
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            @endif
                         </svg>
-                        <span>All Events</span>
+                        <span>{{ $publicLinkLabel }}</span>
                     </a>
 
                     @auth
