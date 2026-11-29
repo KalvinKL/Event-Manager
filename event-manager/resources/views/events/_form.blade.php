@@ -2,6 +2,7 @@
     $isEdit = isset($event);
     $isOrganizer = auth()->user()->isOrganizer();
     $isAdmin = auth()->user()->isAdmin();
+    $defaultStatus = $isEdit ? $event->status : ($isOrganizer ? 'published' : 'draft');
     $formAction = $isEdit
         ? ($isOrganizer ? route('organizer.events.update', $event) : route('events.update', $event))
         : ($isOrganizer ? route('organizer.events.store') : route('events.store'));
@@ -99,6 +100,37 @@
         </div>
     </div>
 
+    <!-- Registration Window -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div class="form-group">
+            <label for="registration_opens_at" class="label">Registration Opens</label>
+            <input type="datetime-local"
+                   id="registration_opens_at"
+                   name="registration_opens_at"
+                   value="{{ old('registration_opens_at', $isEdit && $event->registration_opens_at ? $event->registration_opens_at->format('Y-m-d\TH:i') : '') }}"
+                   class="input @error('registration_opens_at') input-error @enderror"
+                   aria-describedby="registration-opens-hint">
+            @error('registration_opens_at')
+                <p class="form-error" role="alert">{{ $message }}</p>
+            @enderror
+            <p id="registration-opens-hint" class="form-hint">Leave blank to open registration immediately.</p>
+        </div>
+
+        <div class="form-group">
+            <label for="registration_closes_at" class="label">Registration Closes</label>
+            <input type="datetime-local"
+                   id="registration_closes_at"
+                   name="registration_closes_at"
+                   value="{{ old('registration_closes_at', $isEdit && $event->registration_closes_at ? $event->registration_closes_at->format('Y-m-d\TH:i') : '') }}"
+                   class="input @error('registration_closes_at') input-error @enderror"
+                   aria-describedby="registration-closes-hint">
+            @error('registration_closes_at')
+                <p class="form-error" role="alert">{{ $message }}</p>
+            @enderror
+            <p id="registration-closes-hint" class="form-hint">Blank closes at event start. Otherwise, choose after opening and by event start.</p>
+        </div>
+    </div>
+
     <!-- Location -->
     <div class="form-group">
         <label for="location" class="label">Location</label>
@@ -162,6 +194,7 @@
 
     <!-- Featured Toggle -->
     <div class="form-group">
+        <input type="hidden" name="is_featured" value="0">
         <label class="label flex items-center gap-3 cursor-pointer">
             <input type="checkbox"
                    name="is_featured"
@@ -220,9 +253,9 @@
                     required
                     class="input @error('status') input-error @enderror"
                     aria-describedby="@error('status') status-error @endif status-hint">
-                <option value="draft" {{ (old('status', $isEdit ? $event->status : 'draft') === 'draft') ? 'selected' : '' }}>Draft</option>
-                <option value="published" {{ (old('status', $isEdit ? $event->status : '') === 'published') ? 'selected' : '' }}>Published</option>
-                <option value="cancelled" {{ (old('status', $isEdit ? $event->status : '') === 'cancelled') ? 'selected' : '' }}>Cancelled</option>
+                <option value="draft" {{ old('status', $defaultStatus) === 'draft' ? 'selected' : '' }}>Draft</option>
+                <option value="published" {{ old('status', $defaultStatus) === 'published' ? 'selected' : '' }}>Published</option>
+                <option value="cancelled" {{ old('status', $defaultStatus) === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
             </select>
             @error('status')
                 <p id="status-error" class="form-error" role="alert">{{ $message }}</p>

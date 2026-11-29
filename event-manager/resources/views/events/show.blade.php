@@ -42,10 +42,23 @@
         $checkedInCount = $event->checked_in_count ?? 0;
         $percentage = $event->max_attendees ? min(100, round(($registrationsCount / $event->max_attendees) * 100)) : 0;
         $isSoldOut = $event->max_attendees && $registrationsCount >= $event->max_attendees;
-        $canRegister = $event->hasAvailableSlots() && $event->start_date->isFuture() && $event->status === 'published';
+        $isRegistrationOpen = $event->isRegistrationOpen();
+        $canRegister = $event->hasAvailableSlots() && $isRegistrationOpen && $event->status === 'published';
         $isRegistered = auth()->check() && $event->registrations()->where('user_id', auth()->id())->where('status', '!=', 'cancelled')->exists();
         $daysUntil = now()->diffInDays($event->start_date, false);
         $isUpcoming = $event->start_date->isFuture();
+        $registrationUnavailableMessage = null;
+        if (! $event->start_date->isFuture()) {
+            $registrationUnavailableMessage = 'Event Ended';
+        } elseif (! $event->hasAvailableSlots()) {
+            $registrationUnavailableMessage = 'Sold Out';
+        } elseif ($event->status !== 'published') {
+            $registrationUnavailableMessage = 'Not Open for Registration';
+        } elseif ($event->registration_opens_at && now()->lt($event->registration_opens_at)) {
+            $registrationUnavailableMessage = 'Registration opens on '.$event->registration_opens_at->format('M d, Y g:i A');
+        } elseif (! $isRegistrationOpen) {
+            $registrationUnavailableMessage = 'Registration Closed';
+        }
     @endphp
 
     <!-- Hero Section -->
@@ -354,9 +367,13 @@
                         </svg>
                         <span>{{ $event->start_date->format('M d, Y') }}</span>
                     </div>
+                    <div class="mb-4 text-sm text-secondary-500">
+                        <p>Registration opens: {{ $event->registration_opens_at ? $event->registration_opens_at->format('M d, Y g:i A') : 'Immediately' }}</p>
+                        <p>Registration closes: {{ $event->registration_closes_at ? $event->registration_closes_at->format('M d, Y g:i A') : 'When the event starts' }}</p>
+                    </div>
 
                     @auth
-                        @if($canRegister)
+                        @if($canRegister || $isRegistered)
                             @unless($isRegistered)
                                 <a href="{{ route('registrations.create', $event) }}"
                                    class="btn btn-success w-full justify-center py-4 text-lg font-semibold">
@@ -388,6 +405,14 @@
                                 </svg>
                                 Sold Out
                             </button>
+                        @elseif($event->registration_opens_at && now()->lt($event->registration_opens_at))
+                            <button class="btn btn-secondary w-full justify-center py-4 text-lg font-semibold" disabled>
+                                Registration opens on {{ $event->registration_opens_at->format('M d, Y g:i A') }}
+                            </button>
+                        @elseif(!$isRegistrationOpen)
+                            <button class="btn btn-secondary w-full justify-center py-4 text-lg font-semibold" disabled>
+                                Registration Closed
+                            </button>
                         @elseif($event->status !== 'published')
                             <button class="btn btn-secondary w-full justify-center py-4 text-lg font-semibold" disabled>
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -397,6 +422,7 @@
                             </button>
                         @endif
                     @else
+                        @if($canRegister)
                         <a href="{{ route('login') }}?redirect={{ urlencode(route('registrations.create', $event)) }}"
                            class="btn btn-success w-full justify-center py-4 text-lg font-semibold">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -404,6 +430,11 @@
                             </svg>
                             Login to Register
                         </a>
+                        @else
+                            <button class="btn btn-secondary w-full justify-center py-4 text-lg font-semibold" disabled>
+                                {{ $registrationUnavailableMessage }}
+                            </button>
+                        @endif
                     @endauth
 
                 </div>

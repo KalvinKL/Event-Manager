@@ -103,6 +103,26 @@ class EventRolesAndTicketsTest extends TestCase
         ]);
     }
 
+    public function test_organizers_can_unfeature_their_event(): void
+    {
+        $organizer = User::factory()->create(['role' => 'organizer']);
+        $event = $this->createEvent($organizer);
+        $event->update(['is_featured' => true]);
+
+        $this->actingAs($organizer)
+            ->get(route('organizer.events.edit', $event))
+            ->assertOk()
+            ->assertSee('name="is_featured" value="0"', false);
+
+        $this->put(route('organizer.events.update', $event), $this->eventData(['is_featured' => '0']))
+            ->assertRedirect(route('organizer.dashboard'));
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'is_featured' => false,
+        ]);
+    }
+
     public function test_admins_and_organizers_can_navigate_between_their_dashboard_and_landing_page(): void
     {
         foreach (['admin', 'organizer'] as $role) {
@@ -128,22 +148,92 @@ class EventRolesAndTicketsTest extends TestCase
     {
         $organizer = User::factory()->create(['role' => 'organizer']);
         $otherOrganizer = User::factory()->create(['role' => 'organizer']);
+        $registrationOpensAt = now()->addDay()->format('Y-m-d H:i:s');
+        $registrationClosesAt = now()->addDays(2)->format('Y-m-d H:i:s');
 
         $this->actingAs($organizer)
             ->get(route('organizer.events.create'))
             ->assertOk()
             ->assertSee('action="'.route('organizer.events.store').'"', false)
+            ->assertSee('name="registration_opens_at"', false)
+            ->assertSee('name="registration_closes_at"', false)
+            ->assertSee('value="published" selected', false)
             ->assertDontSee('name="organizer_id"', false);
 
         $this->post(route('organizer.events.store'), array_merge(
-            $this->eventData(['title' => 'Organizer-created event']),
+            $this->eventData([
+                'title' => 'Organizer-created event',
+                'registration_opens_at' => $registrationOpensAt,
+                'registration_closes_at' => $registrationClosesAt,
+            ]),
             ['organizer_id' => $otherOrganizer->id]
         ))->assertRedirect(route('organizer.dashboard'));
 
         $this->assertDatabaseHas('events', [
             'title' => 'Organizer-created event',
             'organizer_id' => $organizer->id,
+            'status' => 'published',
+            'registration_opens_at' => $registrationOpensAt,
+            'registration_closes_at' => $registrationClosesAt,
         ]);
+
+        $this->get(route('events.index'))->assertOk()->assertSee('Organizer-created event');
+    }
+
+    public function test_registration_routes_enforce_the_scheduled_registration_window(): void
+    {
+        Notification::fake();
+        $this->travelTo(now()->startOfMinute());
+
+        $organizer = User::factory()->create(['role' => 'organizer']);
+        $attendee = User::factory()->create(['role' => 'attendee']);
+        $event = $this->createEvent($organizer);
+        $opensAt = now()->copy()->addHour();
+        $closesAt = now()->copy()->addHours(2);
+        $event->update([
+            'registration_opens_at' => $opensAt,
+            'registration_closes_at' => $closesAt,
+        ]);
+
+        $this->actingAs($attendee)
+            ->from(route('events.show', $event))
+            ->get(route('registrations.create', $event))
+            ->assertRedirect(route('events.show', $event))
+            ->assertSessionHas('error', 'Registration is not open for this event.');
+
+        $this->post(route('registrations.store', $event))
+            ->assertRedirect(route('events.show', $event))
+            ->assertSessionHas('error', 'Registration is not open for this event.');
+        $this->assertDatabaseCount('registrations', 0);
+
+        $this->get(route('events.show', $event))
+            ->assertOk()
+            ->assertSee('Registration opens on '.$opensAt->format('M d, Y g:i A'));
+
+        $this->travelTo($opensAt);
+        $this->post(route('registrations.store', $event))->assertRedirect();
+        $this->assertDatabaseCount('registrations', 1);
+
+        $this->travelTo($closesAt);
+        $this->post(route('registrations.store', $event))
+            ->assertRedirect(route('events.show', $event))
+            ->assertSessionHas('error', 'Registration is not open for this event.');
+        $this->assertDatabaseCount('registrations', 1);
+    }
+
+    public function test_registration_close_must_follow_opening_time(): void
+    {
+        $organizer = User::factory()->create(['role' => 'organizer']);
+
+        $this->actingAs($organizer)
+            ->post(route('organizer.events.store'), $this->eventData([
+                'title' => 'Invalid registration window',
+                'registration_opens_at' => now()->addDays(3)->format('Y-m-d H:i:s'),
+                'registration_closes_at' => now()->addDays(2)->format('Y-m-d H:i:s'),
+            ]))
+            ->assertSessionHasErrors('registration_closes_at');
+
+        $this->assertDatabaseMissing('events', ['title' => 'Invalid registration window']);
     }
 
     public function test_organizers_can_delete_owned_events_without_registrations(): void

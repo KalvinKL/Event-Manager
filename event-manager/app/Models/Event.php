@@ -14,6 +14,8 @@ class Event extends Model
         'description',
         'start_date',
         'end_date',
+        'registration_opens_at',
+        'registration_closes_at',
         'location',
         'city',
         'category',
@@ -26,6 +28,8 @@ class Event extends Model
     protected $casts = [
         'start_date' => 'datetime',
         'end_date' => 'datetime',
+        'registration_opens_at' => 'datetime',
+        'registration_closes_at' => 'datetime',
         'max_attendees' => 'integer',
         'is_featured' => 'boolean',
     ];
@@ -62,5 +66,16 @@ class Event extends Model
         }
 
         return $this->registered_count < $this->max_attendees;
+    }
+
+    public function isRegistrationOpen(): bool
+    {
+        $now = now();
+        $opensAt = $this->registration_opens_at ?? $now;
+        $closesAt = $this->registration_closes_at ?? $this->start_date;
+
+        return $now->greaterThanOrEqualTo($opensAt)
+            && $now->lessThan($closesAt)
+            && $now->lessThan($this->start_date);
     }
 }

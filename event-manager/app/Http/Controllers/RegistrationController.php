@@ -15,6 +15,11 @@ class RegistrationController extends Controller
 {
     public function create(Event $event)
     {
+        if ($event->status !== 'published' || ! $event->isRegistrationOpen()) {
+            return redirect()->route('events.show', $event)
+                ->with('error', 'Registration is not open for this event.');
+        }
+
         if (! $event->hasAvailableSlots()) {
             return back()->with('error', 'This event has reached maximum capacity.');
         }
@@ -33,6 +38,11 @@ class RegistrationController extends Controller
 
     public function store(Request $request, Event $event)
     {
+        if ($event->status !== 'published' || ! $event->isRegistrationOpen()) {
+            return redirect()->route('events.show', $event)
+                ->with('error', 'Registration is not open for this event.');
+        }
+
         if (! $event->hasAvailableSlots()) {
             return back()->with('error', 'This event has reached maximum capacity.');
         }
