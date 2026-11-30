@@ -73,7 +73,7 @@
                 </div>
             </div>
 
-            <a href="#about" class="px-3 py-2 rounded-lg text-secondary-600 hover:text-primary-600 hover:bg-primary-50 font-medium transition-colors">
+            <a href="{{ route('home') }}#about" class="px-3 py-2 rounded-lg text-secondary-600 hover:text-primary-600 hover:bg-primary-50 font-medium transition-colors">
                 About
             </a>
         </div>
@@ -105,7 +105,7 @@
         <a href="{{ route('home') }}" class="text-xl font-medium text-secondary-700 hover:text-primary-600">Home</a>
         <a href="{{ route('events.index') }}" class="text-xl font-medium text-secondary-700 hover:text-primary-600">All Events</a>
         <a href="{{ route('categories.index') }}" class="text-xl font-medium text-secondary-700 hover:text-primary-600">Browse by Category</a>
-        <a href="#about" class="text-xl font-medium text-secondary-700 hover:text-primary-600">About</a>
+        <a href="{{ route('home') }}#about" class="text-xl font-medium text-secondary-700 hover:text-primary-600">About</a>
         <a href="{{ route('login') }}" class="btn btn-outline text-xl px-8 py-3">Sign In</a>
         <a href="{{ route('register') }}" class="btn btn-primary text-xl px-8 py-3">Get Started</a>
     </div>
@@ -237,8 +237,7 @@
                 @endphp
 
                 @foreach($categories as $index => $cat)
-                    <a href="{{ route('categories.index') }}#{{ $cat['key'] }}"
-                       id="{{ $cat['key'] }}"
+                    <a href="{{ route('events.index', ['category' => $cat['key']]) }}"
                        class="group relative overflow-hidden rounded-2xl bg-white border border-secondary-200 hover:border-{{ $cat['color'] }}-300 hover:shadow-xl transition-all duration-300 animate-in"
                        style="animation-delay: {{ $index * 50 + 100 }}ms;">
                         
@@ -314,7 +313,7 @@
     <!-- CTA Section -->
     <section class="py-16 sm:py-20 lg:py-24 animate-in" style="animation-delay: 0.8s;">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="card overflow-hidden bg-gradient-to-r from-primary-700 via-primary-600 to-primary-700">
+            <div class="card relative overflow-hidden bg-gradient-to-r from-primary-700 via-primary-600 to-primary-700">
                 <div class="p-8 sm:p-12 lg:p-16 text-center">
                     <div class="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23ffffff" fill-opacity="0.05"%3E%3Cpath d="M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 36v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 6V0H4v4H0v2h4v4h2V6h4V4H6z"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-50"></div>
 

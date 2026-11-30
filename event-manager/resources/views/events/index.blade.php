@@ -6,14 +6,38 @@
 @endsection
 
 @section('header-actions')
-    @can('isAdmin')
-        <a href="{{ route('events.create') }}" class="btn btn-primary">
+    <nav class="flex items-center gap-1 sm:gap-2" aria-label="Public navigation">
+        <div class="hidden md:flex items-center gap-1">
+            <a href="{{ route('home') }}" class="px-3 py-2 rounded-lg text-secondary-600 hover:text-primary-600 hover:bg-primary-50 font-medium transition-colors">
+                Home
+            </a>
+            <a href="{{ route('categories.index') }}" class="px-3 py-2 rounded-lg text-secondary-600 hover:text-primary-600 hover:bg-primary-50 font-medium transition-colors">
+                Categories
+            </a>
+        </div>
+        <a href="{{ route('categories.index') }}" class="md:hidden btn btn-ghost btn-icon-sm" aria-label="Browse categories" title="Browse categories">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75h6.5v6.5h-6.5zm10 0h6.5v6.5h-6.5zm-10 10h6.5v6.5h-6.5zm10 0h6.5v6.5h-6.5z" />
+            </svg>
+        </a>
+        @guest
+            <a href="{{ route('login') }}" class="px-2 sm:px-3 py-2 rounded-lg text-secondary-600 hover:text-primary-600 hover:bg-primary-50 font-medium transition-colors">
+                Sign In
+            </a>
+            <a href="{{ route('register') }}" class="btn btn-primary px-2 sm:px-4">
+                <span class="sm:hidden">Join</span>
+                <span class="hidden sm:inline">Get Started</span>
+            </a>
+        @endguest
+        @can('isAdmin')
+        <a href="{{ route('events.create') }}" class="btn btn-primary" aria-label="Create Festival">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
-            Create Festival
+            <span class="hidden sm:inline">Create Festival</span>
         </a>
-    @endcan
+        @endcan
+    </nav>
 @endsection
 
 @section('content')

@@ -16,6 +16,12 @@
 
 @section('content')
     <div class="max-w-md mx-auto animate-in">
+        <a href="{{ route('home') }}" class="inline-flex items-center gap-2 mb-4 text-sm font-medium text-secondary-600 hover:text-primary-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            </svg>
+            Back to PestaPora
+        </a>
         <div class="card">
             <div class="card-header text-center">
                 <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-primary-700 flex items-center justify-center mx-auto mb-4">
